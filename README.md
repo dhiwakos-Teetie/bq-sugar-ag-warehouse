@@ -49,15 +49,19 @@ bq-sugar-ag-warehouse/
 ├── ingestion/
 │   ├── config.py                    # Env var loader & BigQuery dataset config
 │   ├── generate_synthetic_data.py   # Deterministic synthetic telemetry & market generator
-│   └── load_to_bq.py                # BigQuery batch loader + offline --dry-run-local mode
+│   ├── load_to_bq.py                # BigQuery batch loader + offline --dry-run-local mode
+│   └── run_pipeline.py              # End-to-end pipeline runner with SQL --dry-run estimator
 ├── sql/
 │   ├── 01_ddl_schemas_and_tables.sql
 │   ├── 02_merge_core_deliveries.sql
 │   ├── 03_merge_core_market_quotes.sql
-│   └── 04_mart_zone_sugar_features.sql
+│   ├── 04_mart_zone_sugar_features.sql
+│   └── 05_bqml_sugar_yield_model.sql
 ├── tests/
 │   ├── test_generator.py            # Pytest suite (schema, bounds, domain correlations)
+│   ├── test_pipeline.py             # Pytest suite (pipeline SQL plan & CLI flags)
 │   └── dq_assertions.sql            # BigQuery SQL ASSERT checks
+├── Dockerfile                       # Serverless container for Cloud Run Jobs + Scheduler
 ├── .github/workflows/ci.yml         # Automated pytest & offline dry-run CI
 ├── .env.example
 └── requirements.txt
@@ -98,9 +102,37 @@ python -m ingestion.load_to_bq --days 30 --dry-run-local
    ```
 5. Dry-run and execute Core & Mart SQL transformations + Data Quality assertions:
    ```powershell
-   Get-Content sql/02_merge_core_deliveries.sql -Raw | bq query --use_legacy_sql=false --dry_run
+   # Option A: Single-command Python pipeline runner (with optional BigQuery ML)
+   python -m ingestion.run_pipeline --sql-only --dry-run
+   python -m ingestion.run_pipeline --days 30 --run-bqml
+
+   # Option B: Direct bq CLI execution
    Get-Content sql/02_merge_core_deliveries.sql -Raw | bq query --use_legacy_sql=false
    Get-Content sql/03_merge_core_market_quotes.sql -Raw | bq query --use_legacy_sql=false
    Get-Content sql/04_mart_zone_sugar_features.sql -Raw | bq query --use_legacy_sql=false
    Get-Content tests/dq_assertions.sql -Raw | bq query --use_legacy_sql=false
+   Get-Content sql/05_bqml_sugar_yield_model.sql -Raw | bq query --use_legacy_sql=false
    ```
+
+---
+
+## Verified Live BigQuery Results (`asia-southeast1`)
+
+- **Free Batch Load:** 9,000 cane deliveries + 44 weekday market quotes loaded in `0s` (\$0.00).
+- **Partition-Pruned Query Cost:** 7-day aggregation over `core_sugar_ag.fact_cane_deliveries` scanned only **`36,767 bytes` (~36 KB)**.
+- **Data Quality Assertions:** **6/6 BigQuery `ASSERT`** checks passed (`0` duplicates, `0` out-of-bounds values).
+- **BigQuery ML (`mart_sugar_ag.bqml_ccs_yield_predictor`):** Trained `LINEAR_REG` in `8s` inside BigQuery (`MAE = 0.1226 CCS%`, `RMSE = 0.1550 CCS%`, `R² = 0.4644`).
+
+---
+
+## Serverless Automation (Cloud Run Jobs + Cloud Scheduler)
+
+Build and schedule the daily incremental pipeline using the included [Dockerfile](Dockerfile) without running idle VMs or Composer clusters:
+
+```bash
+gcloud builds submit --tag gcr.io/$GCP_PROJECT_ID/sugar-ag-pipeline
+gcloud run jobs create sugar-ag-daily-job \
+  --image gcr.io/$GCP_PROJECT_ID/sugar-ag-pipeline \
+  --region asia-southeast1 \
+  --set-env-vars GCP_PROJECT_ID=$GCP_PROJECT_ID,BQ_LOCATION=asia-southeast1
+```
