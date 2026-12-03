@@ -1,0 +1,18 @@
+# Secrets & Credentials
+.env
+*.json
+!tsconfig.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local offline data previews
+data_preview/*
+!data_preview/.gitkeep
+
+# Local personal docs / billing exports
+doc/
