@@ -50,7 +50,8 @@ bq-sugar-ag-warehouse/
 │   ├── config.py                    # Env var loader & BigQuery dataset config
 │   ├── generate_synthetic_data.py   # Deterministic synthetic telemetry & market generator
 │   ├── load_to_bq.py                # BigQuery batch loader + offline --dry-run-local mode
-│   └── run_pipeline.py              # End-to-end pipeline runner with SQL --dry-run estimator
+│   ├── run_pipeline.py              # End-to-end pipeline runner with SQL --dry-run estimator
+│   └── build_dashboard.py           # Self-contained interactive HTML analytics dashboard builder
 ├── sql/
 │   ├── 01_ddl_schemas_and_tables.sql
 │   ├── 02_merge_core_deliveries.sql
@@ -81,6 +82,9 @@ pytest tests/ -v
 
 # 2. Generate local Parquet & CSV previews in data_preview/
 python -m ingestion.load_to_bq --days 30 --dry-run-local
+
+# 3. Build interactive HTML analytics dashboard (open data_preview/dashboard.html in browser)
+python -m ingestion.build_dashboard --days 60
 ```
 
 ---
