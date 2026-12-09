@@ -22,8 +22,8 @@ from ingestion.config import WarehouseConfig, load_config
 from ingestion.generate_synthetic_data import (
     DEFAULT_SEED,
     generate_cane_deliveries,
-    generate_market_quotes,
 )
+from ingestion.market_data import fetch_market_quotes_hybrid
 
 logging.basicConfig(
     level=logging.INFO,
@@ -67,6 +67,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--dry-run-local",
         action="store_true",
         help="Export local Parquet/CSV previews into data_preview/ without connecting to GCP.",
+    )
+    parser.add_argument(
+        "--market-source",
+        choices=("hybrid", "synthetic"),
+        default="hybrid",
+        help="Market quotes source: 'hybrid' (live yfinance + synthetic fallback) or 'synthetic' (default: hybrid).",
     )
     return parser.parse_args(argv)
 
@@ -170,11 +176,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         end_date=args.end_date,
         seed=args.seed,
     )
-    market_df = generate_market_quotes(
+    market_df, market_source = fetch_market_quotes_hybrid(
         days=args.days,
         end_date=args.end_date,
         seed=args.seed,
+        prefer_live=args.market_source == "hybrid",
     )
+    logger.info("Market quotes source selected: %s (%d rows).", market_source, len(market_df))
 
     if args.dry_run_local:
         export_local_preview(deliveries_df, market_df, config.preview_dir)

@@ -37,9 +37,12 @@ def test_build_sql_plan_skip_ddl_and_include_bqml() -> None:
 
 def test_parse_args_flags() -> None:
     """Verify CLI flags parse cleanly."""
-    args = parse_args(["--days", "60", "--sql-only", "--skip-ddl", "--run-bqml", "--dry-run"])
+    args = parse_args(
+        ["--days", "60", "--sql-only", "--skip-ddl", "--run-bqml", "--dry-run", "--market-source", "synthetic"]
+    )
     assert args.days == 60
     assert args.sql_only is True
     assert args.skip_ddl is True
     assert args.run_bqml is True
     assert args.dry_run is True
+    assert args.market_source == "synthetic"

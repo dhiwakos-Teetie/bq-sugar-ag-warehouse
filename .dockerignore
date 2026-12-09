@@ -1,0 +1,12 @@
+.git/
+.github/
+.pytest_cache/
+.venv/
+.agents/
+__pycache__/
+*.pyc
+.env
+data_preview/
+doc/
+resume/
+*.docx
